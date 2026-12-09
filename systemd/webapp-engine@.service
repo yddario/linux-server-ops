@@ -1,0 +1,41 @@
+# Template unit: one background process per shard (webapp-engine@0, @1, ...)
+# Install: /etc/systemd/system/webapp-engine@.service
+# Then: sudo systemctl daemon-reload && sudo systemctl enable --now webapp-engine@0
+
+[Unit]
+Description=webapp engine shard %i
+# This process only talks to Redis, so it waits only for Redis.
+After=network-online.target redis-server.service
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=webapp
+Group=webapp
+WorkingDirectory=/srv/webapp
+EnvironmentFile=/srv/webapp/.env
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+# Higher CPU priority than web workers and background jobs (Nice=0).
+# Do not go below -10: Gunicorn could starve.
+Nice=-5
+
+# %i = shard number given after the @
+ExecStart=/srv/webapp/venv/bin/python engine.py %i
+
+Restart=always
+RestartSec=3
+TimeoutStopSec=60
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

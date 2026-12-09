@@ -1,0 +1,4 @@
+# fail2ban: read SSH login failures from journald (Debian 12/13 have no auth.log by default)
+# Install: /etc/fail2ban/jail.d/zz-sshd-systemd.local, then: sudo systemctl restart fail2ban
+[sshd]
+backend = systemd

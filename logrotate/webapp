@@ -1,0 +1,15 @@
+# Rotation of the cron job logs
+# Install: sudo cp logrotate/webapp /etc/logrotate.d/webapp
+# Dry run (must show no error): sudo logrotate -d /etc/logrotate.d/webapp
+# Gunicorn and the engine log to journald; nginx has its own logrotate file.
+# "su" is required: the folder belongs to webapp, not to root.
+/home/webapp/logs/*.log {
+    su webapp webapp
+    daily
+    rotate 30
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0640 webapp webapp
+}

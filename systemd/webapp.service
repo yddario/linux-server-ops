@@ -1,0 +1,46 @@
+# Gunicorn service for a Flask app
+# Install: /etc/systemd/system/webapp.service
+# Then: sudo systemctl daemon-reload && sudo systemctl enable --now webapp
+
+[Unit]
+Description=Gunicorn for webapp
+# Problem seen at boot: the app started before Redis, PostgreSQL or PgBouncer,
+# crashed, was restarted too fast and systemd gave up (default limit:
+# 5 starts in 10 s).
+# Fix: start after the real dependencies; StartLimitIntervalSec=0 and
+# RestartSec=3 give spaced restarts that never give up.
+# After=/Wants= and not Requires=: a Redis or PostgreSQL restart must not
+# stop the app too. The restarts are enough.
+After=network-online.target redis-server.service postgresql.service pgbouncer.service
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=webapp
+Group=webapp
+WorkingDirectory=/srv/webapp
+Environment="PYTHONUNBUFFERED=1"
+EnvironmentFile=/srv/webapp/.env
+
+# Sandboxing: the service cannot gain privileges or write to /usr, /boot, /etc
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+# Number of workers comes from GUNICORN_WORKERS in .env (default 1)
+ExecStart=/bin/bash -c 'exec /srv/webapp/venv/bin/gunicorn --workers ${GUNICORN_WORKERS:-1} --worker-class gevent --bind 127.0.0.1:5000 --timeout 120 app:app'
+
+Restart=always
+RestartSec=3
+# 60 s for open WebSockets to close before a forced kill
+TimeoutStopSec=60
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,15 @@
+# Crontab of the "webapp" user
+# Install: sudo crontab -u webapp cron/crontab.example
+# Check:   sudo crontab -u webapp -l
+# Logs go to /home/webapp/logs (rotated by logrotate/webapp).
+SHELL=/bin/bash
+PATH=/usr/local/bin:/usr/bin:/bin
+
+# Daily PostgreSQL backup at 03:00
+0 3 * * * /srv/ops/scripts/backup_db.sh >> /home/webapp/logs/backup.log 2>&1
+
+# Every hour: alert if the newest backup is too old (backup did not run)
+17 * * * * /srv/ops/scripts/check_backup_age.sh >> /home/webapp/logs/backup_age.log 2>&1
+
+# Every 5 minutes: local /health probe
+*/5 * * * * /srv/ops/scripts/check_health.sh >> /home/webapp/logs/health_probe.log 2>&1
